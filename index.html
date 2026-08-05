@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tilford · Google Ads Teardown</title>
+<style>
+  :root{
+    --ink:#0b1020;--ink-2:#3a4256;--muted:#6b7385;--line:#e7e9f0;--bg:#f6f7fb;--card:#fff;
+    --brand:#5b5bf0;--good:#10b981;--warn:#f5a524;--leak:#ef4757;
+    --radius:14px;--shadow:0 1px 2px rgba(16,22,40,.04),0 8px 22px rgba(16,22,40,.06);
+    --font:'Segoe UI',system-ui,-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--font);background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px rgba(16,185,129,.16)}
+
+  /* HERO — compact */
+  .hero{position:relative;overflow:hidden;background:radial-gradient(900px 380px at 12% -30%,rgba(124,108,255,.32),transparent 60%),radial-gradient(700px 360px at 100% -20%,rgba(91,91,240,.24),transparent 55%),#0b1020;color:#fff}
+  .hero .wrap{padding:32px 22px 30px}
+  .hero .eyebrow{color:#c9c8ff}
+  .hero h1{font-size:clamp(23px,3.4vw,34px);line-height:1.12;letter-spacing:-.02em;font-weight:800;margin:12px 0 10px;max-width:30ch}
+  .hero h1 span{background:linear-gradient(90deg,#a9a0ff,#63e6c3);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .hero p{font-size:14.5px;color:#c4c8d6;max-width:74ch}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);padding:7px 12px;border-radius:999px;font-size:12px;color:#e8eaf2;font-weight:600}
+
+  /* SECTION rhythm — tight */
+  section{padding:34px 0}
+  .kicker{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--brand)}
+  .h2{font-size:clamp(19px,2.6vw,26px);font-weight:800;letter-spacing:-.02em;margin:7px 0 8px;line-height:1.18}
+  .lead{color:var(--ink-2);font-size:15px;max-width:78ch}
+
+  /* LEAK CALLOUT */
+  .leakcard{margin-top:18px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--leak);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+  .leakicon{width:40px;height:40px;border-radius:11px;background:rgba(239,71,87,.1);display:grid;place-items:center;color:var(--leak);flex:none}
+  .leakcard h3{font-size:16.5px;margin-bottom:4px}
+  .leakcard p{color:var(--ink-2);font-size:14px}
+  .tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+  .tag{font-size:11.5px;font-weight:700;color:var(--leak);background:rgba(239,71,87,.08);border:1px solid rgba(239,71,87,.2);padding:4px 9px;border-radius:7px}
+
+  /* FINDINGS */
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:18px}
+  @media(min-width:760px){.grid{grid-template-columns:1fr 1fr 1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column}
+  .num{width:30px;height:30px;border-radius:9px;background:#0b1020;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+  .card h3{font-size:15.5px;margin:11px 0 6px;letter-spacing:-.01em;line-height:1.25}
+  .row{display:flex;gap:8px;margin-top:9px;font-size:13.5px}
+  .row .lab{flex:none;width:36px;font-weight:800;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding-top:3px}
+  .row.cost .lab{color:var(--leak)}
+  .row.fix .lab{color:var(--good)}
+  .row p{color:var(--ink-2)}
+  .card .note{margin-top:9px;font-size:12.5px;color:var(--muted);background:#f7f8fc;border:1px dashed var(--line);border-radius:9px;padding:8px 10px;line-height:1.45}
+
+  /* CHAIN */
+  .chain-sec{background:#0b1020;color:#fff}
+  .chain-sec .kicker{color:#a9a0ff}
+  .chain-sec .lead{color:#c4c8d6}
+  .chain{display:grid;grid-template-columns:1fr;gap:11px;margin-top:18px}
+  @media(min-width:820px){.chain{grid-template-columns:repeat(4,1fr)}}
+  .step{position:relative;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:13px 14px}
+  .step b{display:block;font-size:14px;margin-bottom:2px}
+  .step span{font-size:12px;color:#aeb4c6}
+  .step .ar{display:none}
+  @media(min-width:820px){.step .ar{display:block;position:absolute;right:-16px;top:50%;transform:translateY(-50%);color:#5b5bf0;z-index:2}}
+
+  /* ROADMAP */
+  .road{display:grid;grid-template-columns:1fr;gap:13px;margin-top:18px}
+  @media(min-width:760px){.road{grid-template-columns:1fr 1fr 1fr}}
+  .wk{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;position:relative;overflow:hidden}
+  .wk::before{content:"";position:absolute;left:0;top:0;height:4px;width:100%}
+  .wk.w1::before{background:var(--brand)}.wk.w2::before{background:var(--warn)}.wk.w3::before{background:var(--good)}
+  .wk .tagw{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .wk h3{font-size:16px;margin:6px 0 10px}
+  .wk ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .wk li{position:relative;padding-left:22px;font-size:13.5px;color:var(--ink-2);line-height:1.4}
+  .wk li svg{position:absolute;left:0;top:3px}
+
+  /* CLOSE */
+  .close{background:linear-gradient(120deg,#12173a,#0b1020);color:#fff;border-radius:18px;padding:30px 26px;text-align:center}
+  .close h2{font-size:clamp(18px,2.4vw,24px);font-weight:800;letter-spacing:-.02em;max-width:28ch;margin:8px auto 8px;line-height:1.25}
+  .close p{color:#c4c8d6;max-width:60ch;margin:0 auto;font-size:14px}
+  .pill{display:inline-flex;align-items:center;gap:8px;margin-top:16px;background:rgba(99,230,195,.12);border:1px solid rgba(99,230,195,.3);color:#8ff0d4;padding:9px 15px;border-radius:999px;font-weight:700;font-size:13px}
+
+  footer{padding:22px 0 30px;text-align:center;color:var(--muted);font-size:12.5px}
+  footer .brand{font-weight:800;color:var(--ink)}
+  .verify{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--good);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow"><span class="dot"></span> Google Ads Diagnostic · Prepared for Tilford</span>
+    <h1>Your impressions didn't fall by chance. <span>Three fixable leaks</span> are pulling them down.</h1>
+    <p>Before writing a single line, I read the live code of tilford.com myself. Here is exactly what is draining the campaign, why it shows up as fewer impressions and lower click-through, and the focused three-week plan to reverse it.</p>
+    <div class="chips">
+      <span class="chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#63e6c3" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg> Live site audited, no guesswork</span>
+      <span class="chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a9a0ff" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Verified in the page code</span>
+      <span class="chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.4"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg> Growth-focused, not a pitch</span>
+    </div>
+  </div>
+</header>
+
+<!-- SILENT LEAK -->
+<section>
+  <div class="wrap">
+    <div class="kicker">The core problem</div>
+    <h2 class="h2">The silent leak: the campaign is spending blind</h2>
+    <p class="lead">tilford.com runs with no Google Analytics, no Tag Manager, no Google Ads conversion tag and no pixel. I confirmed this in the live page code, not by assuming. With no conversion signal, Google has nothing to optimize toward, so it quietly pulls back delivery and sends cheaper, lower-intent clicks. This one gap silently caps everything else.</p>
+    <div class="leakcard">
+      <div class="leakicon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4.5 8-11.8A8 8 0 0 0 4 10.2C4 17.5 12 22 12 22Z"/><path d="M12 7v5" stroke-dasharray="2 2"/></svg>
+      </div>
+      <div>
+        <h3>No conversion tracking = no signal to grow on</h3>
+        <p>Every optimization Google makes depends on knowing which clicks become real enquiries. That data does not exist yet, so bidding, delivery and targeting all run without instruments. Plugging this leak is the highest-leverage move, and it comes first.</p>
+        <div class="tags">
+          <span class="tag">No GA4</span><span class="tag">No Tag Manager</span><span class="tag">No Ads conversion tag</span><span class="tag">No pixel</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TEARDOWN -->
+<section style="padding-top:4px">
+  <div class="wrap">
+    <div class="kicker">The teardown</div>
+    <h2 class="h2">What I found on tilford.com</h2>
+    <p class="lead">Three specific, fixable issues, each with a direct line to the impressions and clicks that slipped.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="num">1</div>
+        <h3>No conversion tracking installed</h3>
+        <div class="row cost"><span class="lab">Cost</span><p>Google can't see which clicks become enquiries, so Smart Bidding optimizes toward nothing and eases off delivery over time.</p></div>
+        <div class="row fix"><span class="lab">Fix</span><p>GA4, Tag Manager and a Google Ads conversion action on the contact form, live in week one.</p></div>
+      </div>
+      <div class="card">
+        <div class="num">2</div>
+        <h3>The landing page says the wrong thing</h3>
+        <div class="note">Every page title still reads "Drive Exponential Growth for Your Accounting Firm," while Tilford sells crypto-backed loyalty rewards.</div>
+        <div class="row cost"><span class="lab">Cost</span><p>Relevance breaks, Quality Score drops, and lower Quality Score means lower Ad Rank, higher CPCs and shrinking impression share.</p></div>
+        <div class="row fix"><span class="lab">Fix</span><p>Rewrite titles, add a real H1 and message-match the page to the keywords buyers search.</p></div>
+      </div>
+      <div class="card">
+        <div class="num">3</div>
+        <h3>Nothing measures the visit</h3>
+        <div class="note">No H1, no meta description, and the contact form submits with no tracked confirmation.</div>
+        <div class="row cost"><span class="lab">Cost</span><p>Weak landing-page experience, a direct Quality Score input, plus zero attribution on the leads that do arrive.</p></div>
+        <div class="row fix"><span class="lab">Fix</span><p>Clean on-page structure and a tracked thank-you event so every lead is counted.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHAIN -->
+<section class="chain-sec">
+  <div class="wrap">
+    <div class="kicker">Why it shows up the way it does</div>
+    <h2 class="h2" style="color:#fff">How these leaks become falling impressions and clicks</h2>
+    <p class="lead">The drop is not random. It is a predictable chain that runs one way until the inputs are fixed.</p>
+    <div class="chain">
+      <div class="step"><b>Low Quality Score</b><span>Relevance and landing signals are weak</span><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      <div class="step"><b>Lower Ad Rank</b><span>Ads sit in weaker positions</span><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      <div class="step"><b>Lost impression share</b><span>Fewer people see the ads</span><span class="ar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      <div class="step"><b>Weaker click-through</b><span>Less relevant matches, lower CTR</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section>
+  <div class="wrap">
+    <div class="kicker">The plan</div>
+    <h2 class="h2">The three-week recovery roadmap</h2>
+    <p class="lead">Sequenced so the highest-leverage fix comes first, then relevance, then recovery and scale.</p>
+    <div class="road">
+      <div class="wk w1">
+        <div class="tagw">Week 1</div>
+        <h3>See the funnel again</h3>
+        <ul>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5b5bf0" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Install GA4, Tag Manager and conversion tracking</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5b5bf0" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Audit search terms and Quality Score</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5b5bf0" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Baseline the real cost per enquiry</li>
+        </ul>
+      </div>
+      <div class="wk w2">
+        <div class="tagw">Week 2</div>
+        <h3>Fix the relevance</h3>
+        <ul>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Align page titles, H1 and message to intent</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Restructure ad groups and tighten keywords</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Add negatives and refresh ad copy</li>
+        </ul>
+      </div>
+      <div class="wk w3">
+        <div class="tagw">Week 3</div>
+        <h3>Recover and scale</h3>
+        <ul>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Move bidding onto real conversions</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Rebuild impression share on winning terms</li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg> Plan the next campaigns from a stable base</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSE -->
+<section style="padding-top:2px">
+  <div class="wrap">
+    <div class="close">
+      <div class="eyebrow" style="color:#8ff0d4;justify-content:center;display:flex">Simple, low-risk start</div>
+      <h2>You see the deliverables before anything is committed</h2>
+      <p>Work is delivered in clear milestones. You review each one and only move forward when it is genuinely done. The first milestone closes the tracking leak, so within days the campaign finally has data to grow on.</p>
+      <span class="pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8ff0d4" stroke-width="2.6"><path d="M12 22s8-4.5 8-11.8A8 8 0 0 0 4 10.2C4 17.5 12 22 12 22Z"/><path d="M9 11l2 2 4-4"/></svg> Deliverables first, confidence before commitment</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="brand">Prepared for Tilford Inc. · Beverly Hills</div>
+    <div>Google Ads campaign diagnostic and recovery plan</div>
+    <div class="verify"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg> Every finding verified live on tilford.com</div>
+  </div>
+</footer>
+
+</body>
+</html>
